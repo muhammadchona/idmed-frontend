@@ -313,8 +313,17 @@ const submitUser = () => {
         showRoleRegistrationScreen.value = false;
       });
   } else {
+    const payload = {
+      id: role.value.id,
+      name: role.value.name,
+      description: role.value.description,
+      authority: role.value.authority,
+      active: role.value.active,
+      menus: (role.value.menus || []).map((m) => ({ id: m.id })),
+      uiSections: (role.value.uiSections || []).map((s) => ({ id: s.id })),
+    };
     roleService
-      .patch(role.value.id, role.value)
+      .patch(role.value.id, payload)
       .then((resp) => {
         submitting.value = false;
         showRoleRegistrationScreen.value = false;
@@ -366,14 +375,9 @@ const isSectionSelected = (menuId, sectionId) => {
 };
 
 const deselectAllSectionsOfMenu = (menuId) => {
-  const list = uiSectionMap[menuId];
-  // const index = list.indexOf(section.id);
-  role.value.uiSections.forEach((uiSection) => {
-    if (uiSection.menu_id === menuId) {
-      const index = list.indexOf(uiSection.id);
-      role.value.uiSections.splice(index, 1);
-    }
-  });
+  role.value.uiSections = (role.value.uiSections || []).filter(
+    (uiSection) => uiSection.menu_id !== menuId
+  );
   delete uiSectionMap[menuId];
 };
 
@@ -383,17 +387,26 @@ const toggleSectionSelection = (menuId, section, checked) => {
     uiSectionMap[menuId] = [];
   }
 
+  if (!role.value.uiSections) {
+    role.value.uiSections = [];
+  }
+
   let list = uiSectionMap[menuId];
   const index = list.indexOf(section.id);
   if (checked && index === -1) {
-    if (section.menu_id === menuId && !list.includes(section.id)) {
+    if (section.menu_id === menuId) {
       list.push(section.id);
-      role.value.uiSections.push(section);
+      if (!role.value.uiSections.some((s) => s.id === section.id)) {
+        role.value.uiSections.push(section);
+      }
     }
   } else if (!checked && index !== -1) {
     if (section.menu_id === menuId) {
       list.splice(index, 1);
-      role.value.uiSections.splice(index, 1);
+      // remove by id: the index in uiSectionMap is not the index in role.uiSections
+      role.value.uiSections = role.value.uiSections.filter(
+        (s) => s.id !== section.id
+      );
     }
   }
 };
@@ -424,8 +437,9 @@ const toggleAllMenus = () => {
   if (newValue === true) {
     menus.value.forEach((menu) => {
       menu.selected = newValue;
-      role.value.menus.push(menu);
     });
+    // new array so the watcher sees which menus were added
+    role.value.menus = [...menus.value];
   } else {
     role.value.menus = [];
   }
@@ -464,7 +478,7 @@ const selectAllSectionsForMenu = (menuId) => {
 
   // If role.menuSections doesn't exist, initialize it
   if (!role.value.uiSections) {
-    $set(this.role, 'menuSections', []);
+    role.value.uiSections = [];
   }
 
   // Add all sections for this menu to the selected sections

@@ -7,6 +7,7 @@ import { useLoading } from 'src/composables/shared/loading/loading';
 import db from '../../../stores/dexie';
 import { useSystemUtils } from 'src/composables/shared/systemUtils/systemUtils';
 import RoleUiSection from 'src/stores/models/userLogin/RoleUiSection';
+import PermissionService from 'src/services/api/user/PermissionService';
 
 const role = useRepo(Role);
 const roleMenuRepo = useRepo(RoleMenu);
@@ -86,9 +87,11 @@ export default {
         roleUiSection.where('role_id', resp.data.id).delete();
       }
       role.save(resp.data);
+      // refresh the logged user's permissions (in case they have this role)
+      await PermissionService.loadPermissions();
       alertSucess('O Registo foi alterado com sucesso');
     } catch (error: any) {
-      // alertError('Aconteceu um erro inesperado nesta operação.');
+      alertError('Aconteceu um erro ao alterar o perfil.');
       console.log(error);
     }
   },
